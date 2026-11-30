@@ -1,30 +1,66 @@
 "use client";
 
-import { useState } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import loginImg from "../assets/img/login-gaming.jpg"
+import { useAuth } from "../context/AuthContext";
 
 const IniciarSesion = () =>{
 
-    const [usuario, setUsuario] = useState("");
+    const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [error, setError] = useState(false);
+    const [error, setError] = useState<string>("");
+    const [enviando, setEnviando] = useState<boolean>(false);
 
+    const {iniciarSesion} = useAuth()
     const router = useRouter();
 
-    const handleSubmit = (e: React.SubmitEvent) =>{
-        e.preventDefault();
+    const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError("");
+    setEnviando(true);
 
-        if(usuario === "admin" && password==="12345"){
-            router.push("/")
-        }else if(usuario ==="usuario" && password ==="12345"){
-            router.push("/")
-        }else{
-            setError(true);
-        }
-    };
+    try {
+      const response = await fetch("http://localhost:8081/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          contrasena: password,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        const mensaje =
+          errorData?.message ||
+          errorData?.error ||
+          "Correo o contraseña mal ingresados";
+        throw new Error(mensaje);
+      }
+
+      // Recibe AuthResponseDTO: { token, idUsuario, nombre, email, rol }
+      const data = await response.json();
+
+      // Guarda el JWT y los datos en el contexto y localStorage
+      iniciarSesion(data);
+
+      // Redirige al inicio de la tienda
+      router.push("/");
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Error al conectar con el servidor de autenticación");
+      }
+    } finally {
+      setEnviando(false);
+    }
+  };
 
     return(
         <main className="py-8 max-w-4xl mx-auto space-y-6">
@@ -46,7 +82,7 @@ const IniciarSesion = () =>{
                             <span><strong>¡Error!</strong> Usuario o contraseña mal ingresados</span>
                             <button
                                 type="button"
-                                onClick={()=> setError(false)}
+                                onClick={()=> setError("")}
                                 className="text-red-500 font-bold ml-2"
                             >
                                 X
@@ -57,13 +93,14 @@ const IniciarSesion = () =>{
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
                             <label className="block text-xs font-semibold text-zinc-600 mb-1">
-                                Usuario
+                                Correo electrónico
                             </label>
                             <input
-                                type="text"
+                                type="email"
                                 required
-                                value={usuario}
-                                onChange={(e) => setUsuario(e.target.value)}
+                                placeholder="ejemplo@correo.cl"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
                                 className="w-full border border-zinc-300 rounded px-3 py-2 text-sm outline-none focus:border-blue-500"
                             />
                         </div>
@@ -92,9 +129,10 @@ const IniciarSesion = () =>{
 
                         <button
                             type="submit"
+                            disabled = {enviando}
                             className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded text-sm transition-colors"
                         >
-                            Iniciar sesión
+                           {enviando ? "Ingresando..." : "Iniciar sesión"}
                         </button>
                     </form>
                 </div>

@@ -29,7 +29,8 @@ const CrearSesion = () => {
   const [indicaciones, setIndicaciones] = useState("");
 
   const [mensajeExito, setMensajeExito] = useState(false);
-
+  const [errorRegistro, setErrorRegistro] = useState<string>("");
+  const [enviando, setEnviando] = useState<boolean>(false);
   
   useEffect(() => {
     fetch("https://juanbrujo.github.io/chile-regiones-comunas/data/original-simple.json")
@@ -56,25 +57,63 @@ const CrearSesion = () => {
     listaRegiones.find((r) => r.region === regionSeleccionada)?.comunas || [];
 
 
-  const handleGuardar = (e: React.SubmitEvent) => {
+  const handleGuardar = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setErrorRegistro("");
+    setEnviando(true);
 
-    const nuevoUsuario = {
-      run,
-      fechaNacimiento,
-      nombre,
-      apellidos,
-      correo,
-      direccion: `${calle} ${departamento}, Región ${regionSeleccionada}, Comuna ${comunaSeleccionada}`,
-      indicaciones,
+    const payload = {
+      rut: run.trim(),
+      nombre: nombre.trim(),
+      apellidos: apellidos.trim(),
+      email: correo.trim(),
+      contrasena: password,
+      fechaNacimiento: fechaNacimiento, // Formato YYYY-MM-DD
+      calle: calle.trim(),
+      departamento: departamento.trim() || null,
+      region: regionSeleccionada,
+      comuna: comunaSeleccionada,
+      comentarios: indicaciones.trim() || null,
     };
-    
-    localStorage.setItem("usuario_registrado", JSON.stringify(nuevoUsuario));
-    setMensajeExito(true);
 
-    setTimeout(() => {
-      router.push("/iniciar-sesion");
-    }, 1500);
+    try{
+      const response = await fetch("http://localhost:8081/api/auth/registro",{
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      //Error si devuelve 400
+      if(!response.ok){
+        const errorData = await response.json().catch(() => null);
+        const mensaje = 
+          errorData?.message || errorData?.error || "Error al registrar usuario. Revisa que los datos sean válidos (contraseña mín. 6 caracteres).";
+        throw new Error(mensaje)
+      }
+
+      //Respuesta exitosa (200)
+      await response.json();
+      setMensajeExito(true);
+
+      setTimeout(() => {
+        router.push("/iniciar-sesion");
+      },1500);
+
+    }catch(error: unknown){
+      if(error instanceof Error){
+        if(error.message === "Failed to fetch"){
+          setErrorRegistro("No se pudo conectar con el servidor de autenticación");
+        }else{
+          setErrorRegistro(error.message);
+        }
+      }else{
+        setErrorRegistro("Ocurrió un error inesperado al intentar registrar.");
+      }
+    }finally{
+      setEnviando(false)
+    }
   };
 
   return (
@@ -87,9 +126,13 @@ const CrearSesion = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 bg-white border border-zinc-200 rounded-xl shadow-sm overflow-hidden p-6">
-        
+      {errorRegistro && (
+        <div className="bg-red-50 border border-red-300 text-red-800 text-sm rounded-lg p-4 text-center font-semibold">
+          {errorRegistro}
+        </div>
+      )}
 
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 bg-white border border-zinc-200 rounded-xl shadow-sm overflow-hidden p-6">
         <div className="hidden md:flex md:col-span-4 bg-white-100 rounded-lg items-center justify-center p-4">
           <div className="w-full h-72 bg-white-200 rounded flex items-center justify-center text-zinc-400 font-semibold text-sm">
             <Image
@@ -309,7 +352,7 @@ const CrearSesion = () => {
                 type="submit"
                 className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2 rounded text-sm transition-colors"
               >
-                Guardar
+                {enviando? "Registrando...": "Registrar"}
               </button>
             </div>
 

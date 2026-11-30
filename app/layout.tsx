@@ -6,6 +6,8 @@ import logoImg from "./assets/img/Logo-Retrogaming.jpg"
 import Link from "next/link";
 import BarraBusqueda from "./componentes/BarraBusqueda";
 import { Suspense } from "react";
+import { AuthProvider } from "./context/AuthContext";
+import BotonesSesion from "./componentes/BotonesSesion";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,63 +32,51 @@ export default function RootLayout({ children }: {children:React.ReactNode}) {
     >
 
       <body className="min-h-full flex flex-col bg-white text-zinc-900">
-        <header className="border-b border-zinc-200">
-          <div className="w-full max-w-7xl mx-auto px-6 py-2.5 flex items-center justify-between gap-4">
-            <Link href="/" className="flex items-center">
-              <Image
-                src={logoImg}
-                alt="Logo Retrogaming"
-                className="w-30 h-auto object-contain rounded"
-              />
-            </Link>
-
-            <Suspense fallback={<div className="flex-1 max-w-lg mx-auto h-9" />}>
-              <BarraBusqueda />
-            </Suspense>
-
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <Link
-                href="/iniciar-sesion"
-                className="rounded-lg border border-blue-600 px-4 py-2 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:hover:bg-zinc-900"
-                >
-                Iniciar Sesión
+        <AuthProvider>
+          <header className="border-b border-zinc-200">
+            <div className="w-full max-w-7xl mx-auto px-6 py-2.5 flex items-center justify-between gap-4">
+              <Link href="/" className="flex items-center">
+                <Image
+                  src={logoImg}
+                  alt="Logo Retrogaming"
+                  className="w-30 h-auto object-contain rounded"
+                />
               </Link>
-              <Link
-                href="/crear-sesion"
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
-                >
-                Crear Cuenta
-              </Link>
+
+              <Suspense fallback={<div className="flex-1 max-w-lg mx-auto h-9" />}>
+                <BarraBusqueda />
+              </Suspense>
+
+              <BotonesSesion/>
             </div>
-          </div>
 
-          <nav className="border-t border-zinc-100 bg-white">
-            <div className="max-w-7xl mx-auto px-6 py-2 flex items-center justify-center relative">
-              <ul className="flex gap-6 font-medium text-sm">
-                <li><Link href="/" className="hover:text-blue-600">Home</Link></li>
-                <li><Link href="/categorias" className="hover:text-blue-600">Categorías</Link></li>
-                <li><Link href="/ofertas" className="hover:text-blue-600">Ofertas</Link></li>
-                <li><Link href="/nosotros" className="hover:text-blue-600">Nosotros</Link></li>
-                <li><Link href="/contacto" className="hover:text-blue-600">Contacto</Link></li>
-              </ul>
+            <nav className="border-t border-zinc-100 bg-white">
+              <div className="max-w-7xl mx-auto px-6 py-2 flex items-center justify-center relative">
+                <ul className="flex gap-6 font-medium text-sm">
+                  <li><Link href="/" className="hover:text-blue-600">Home</Link></li>
+                  <li><Link href="/categorias" className="hover:text-blue-600">Categorías</Link></li>
+                  <li><Link href="/ofertas" className="hover:text-blue-600">Ofertas</Link></li>
+                  <li><Link href="/nosotros" className="hover:text-blue-600">Nosotros</Link></li>
+                  <li><Link href="/contacto" className="hover:text-blue-600">Contacto</Link></li>
+                </ul>
 
-              <div className="absolute right-6">
-                <Link
-                  href="/carrito"
-                  className="bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold px-4 py-1.5 rounded flex items-center gap-2"
-                >
-                  🛒 Carrito
-                </Link>
+                <div className="absolute right-6">
+                  <Link
+                    href="/carrito"
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold px-4 py-1.5 rounded flex items-center gap-2"
+                  >
+                    🛒 Carrito
+                  </Link>
+                </div>
+
               </div>
-
-            </div>
-          </nav>
-        </header>
-        
-        <div className="flex-1">
-          {children}
-        </div>
-
+            </nav>
+          </header>
+          
+          <div className="flex-1">
+            {children}
+          </div>
+        </AuthProvider>
       </body>
     </html>
   );
