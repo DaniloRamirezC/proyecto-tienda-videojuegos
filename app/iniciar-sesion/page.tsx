@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -16,6 +16,16 @@ const IniciarSesion = () =>{
 
     const {iniciarSesion} = useAuth()
     const router = useRouter();
+
+    useEffect(() => {
+    if (!error) return;
+
+    const timer = setTimeout(() => {
+      setError(""); 
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  }, [error]);
 
     const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -79,14 +89,7 @@ const IniciarSesion = () =>{
                     </h2>
                     {error && (
                         <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg p-3 mb-4 flex justify-between items-center">
-                            <span><strong>¡Error!</strong> Usuario o contraseña mal ingresados</span>
-                            <button
-                                type="button"
-                                onClick={()=> setError("")}
-                                className="text-red-500 font-bold ml-2"
-                            >
-                                X
-                            </button>
+                            <strong>¡Error!</strong> {error}
                         </div>
                     )}
 

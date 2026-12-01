@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import Image from "next/image";
+import Image, { StaticImageData } from "next/image";
 import citiesImg from "./assets/img/cities.png";
 import zeldaImg from "./assets/img/zelda.jpg";
 import marioImg from "./assets/img/supermario.jpg";
@@ -16,27 +16,74 @@ import gowImg from "./assets/img/godwar.jpg"
 import gtaImg from "./assets/img/gta6.png"
 import anicrossImg from "./assets/img/animalcross.jpg"
 
-const productosIniciales = [
-  { id: 1, nombre: "The Legend of Zelda: Breath of the Wild", categoria: "Aventura", precio: 35990, stock: 10, imagen: zeldaImg },
-  { id: 2, nombre: "Super Mario Odyssey", categoria: "Aventura" ,precio: 44990, stock: 5, imagen: marioImg },
-  { id: 3, nombre: "Minecraft Legends", categoria: "Aventura", precio: 26990, stock: 20, imagen: minecraftImg},
-  { id: 4, nombre: "Fortnite Darkfire & Ice Bundle", categoria: "Acción y Disparos", precio: 15990, stock: 0, imagen: forniteImg },
-  { id: 5, nombre: "Red Dead Redemption 2", categoria: "Acción y Disparos", precio: 39990, stock: 8, imagen: redTemImg},
-  { id: 6, nombre: "Cities Skylines II", categoria: "Simulación", precio: 25990, stock: 15, imagen: citiesImg },
-  { id: 7, nombre: "The Witcher 3: Wild Hunt", categoria: "RPG/Rol", precio: 39990, stock: 4, imagen: witchImg },
-  { id: 8, nombre: "Resident Evil Requiem", categoria: "Terror y Supervivencia", precio: 14990, stock: 0, imagen: residImg },
-  { id: 9, nombre: "The Last of Us: Part I", categoria: "Terror y Supervivencia", precio: 20990, stock: 15, imagen: louImg },
-  { id: 10, nombre: "God of War Ragnarok", categoria: "Acción y Disparos", precio: 18990, stock: 4, imagen: gowImg },
-  { id: 11, nombre: "Grand Theft Auto VI", categoria: "Aventura", precio: 21990, stock: 0, imagen: gtaImg },
-  { id: 12, nombre: "Animal Crossing: New Horizons", categoria: "Simulación", precio: 8990, stock: 6, imagen: anicrossImg },
-];
+const productosIniciales: Record<string, StaticImageData> = {
+  "The Legend of Zelda: Breath of the Wild": zeldaImg,
+  "Super Mario Odyssey": marioImg,
+  "Minecraft Legends": minecraftImg,
+  "Fortnite Darkfire & Ice Bundle": forniteImg,
+  "Red Dead Redemption 2": redTemImg,
+  "Cities Skylines II": citiesImg,
+  "The Witcher 3: Wild Hunt": witchImg,
+  "Resident Evil Requiem": residImg,
+  "The Last of Us: Part I": louImg,
+  "God of War Ragnarok": gowImg,
+  "Grand Theft Auto VI": gtaImg,
+  "Animal Crossing: New Horizons": anicrossImg,
+};
+
+interface VideojuegoAPI {
+  idVideojuego: number;
+  nombreVideojuego: string;
+  nombreCategoria: string;
+  precio: number;
+  stock: number;
+}
+
+interface Producto {
+  id: number;
+  nombre: string;
+  categoria: string;
+  precio: number;
+  stock: number;
+  imagen: StaticImageData;
+}
 
 function Catalogo() {
   const searchParams = useSearchParams();
   const busqueda = searchParams.get("q") || "";
   const soloDisponibles = searchParams.get("disponibles") === "true";
 
-  const productosFiltrados = productosIniciales.filter((producto) => {
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [cargando, setCargando] = useState(true);
+
+  useEffect(() =>{
+    const cargarCatalogo = async () =>{
+      try{
+        const res = await fetch("http://localhost:8082/api/videojuegos");
+        if(!res.ok){
+          throw new Error("No se pudo cargar el catálogo");
+        }
+        const data: VideojuegoAPI[] = await res.json();
+
+        const adaptados: Producto[] = data.map((item) => ({
+          id: item.idVideojuego, // ID real de PostgreSQL
+          nombre: item.nombreVideojuego,
+          categoria: item.nombreCategoria,
+          precio: item.precio,
+          stock: item.stock,
+          imagen: productosIniciales[item.nombreVideojuego] || marioImg,
+        }));
+        setProductos(adaptados);
+      }catch (error) {
+        console.error("Error cargando catálogo:", error);
+      } finally {
+        setCargando(false);
+      }
+    };
+    cargarCatalogo();
+  },[]);
+
+  const productosFiltrados = productos.filter((producto) => {
     const coincideTexto = 
       producto.nombre.toLowerCase().includes(busqueda.toLowerCase()) || 
       producto.categoria.toLowerCase().includes(busqueda.toLowerCase());
@@ -46,11 +93,11 @@ function Catalogo() {
     return coincideTexto && coincideStock;
   });
 
-  const carroProducto = (producto: any) => {
+  const carroProducto = (producto: Producto) => {
   const guardado = localStorage.getItem("cart");
   let cart = guardado ? JSON.parse(guardado) : [];
 
-  const existente = cart.find((item: any) => item.id === producto.id);
+  const existente = cart.find((item: Producto & { cantidad: number }) => item.id === producto.id);
 
   if (existente) {
     if (existente.cantidad >= producto.stock) {
@@ -83,7 +130,11 @@ function Catalogo() {
         )}
       </div>
 
-      {productosFiltrados.length === 0 ? (
+      {cargando ? (
+          <p className="text-center py-16 text-gray-400 text-sm">
+            Cargando catálogo desde el servidor...
+          </p>
+        ) :productosFiltrados.length === 0 ? (
         <p className="text-center py-16 text-gray-400 text-sm">
           No se encontraron productos para tu búsqueda.
         </p>

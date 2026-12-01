@@ -20,6 +20,10 @@ const Carrito =() =>{
   const [cargado, setCargado] = useState(false);
   const [compraExitosa, setCompraExitosa] = useState(false);
 
+  const [direccionEnvio, setDireccionEnvio] =useState("");
+  const [procesando, setProcesando] =useState(false);
+  const [errorCompra, setErrorCompra] = useState<string | null>(null);
+
   // 1. Cargar del localStorage solo en el cliente
   useEffect(() => {
     const guardado = localStorage.getItem("cart");
@@ -32,6 +36,17 @@ const Carrito =() =>{
     }
     setCargado(true);
   }, []);
+
+  useEffect(() => {
+    if (!compraExitosa && !errorCompra) return;
+
+    const timer = setTimeout(() => {
+      setCompraExitosa(false);
+      setErrorCompra(null);
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  }, [compraExitosa, errorCompra]);
 
   // 2. Guardar en localStorage cuando cambie el carrito
   const guardarCarrito = (nuevoCarrito: ItemCarrito[]) => {
@@ -71,9 +86,76 @@ const Carrito =() =>{
   };
 
   // Simular pago
-  const procesarCompra = () => {
-    setCompraExitosa(true);
-    guardarCarrito([]);
+  const procesarCompra = async () => {
+    setErrorCompra(null);
+
+    if(!direccionEnvio.trim()){
+      setErrorCompra("Por favor, ingresa una dirección de envío");
+      return;
+    }
+
+    const sesionRaw = localStorage.getItem("retrogaming_sesion");
+    if (!sesionRaw) {
+      setErrorCompra("Debes iniciar sesión para realizar un pedido");
+      return;
+    }
+
+    let token: string | undefined;
+    let usuarioId: number | undefined;
+
+    try {
+      const sesion = JSON.parse(sesionRaw);
+      token = sesion.token;
+      usuarioId = sesion.idUsuario;
+    } catch (e) {
+      console.error("Error al leer retrogaming_sesion:", e);
+    }
+
+    if(!token || !usuarioId){
+      setErrorCompra("Debes iniciar sesión para realizar un pedido")
+      return;
+    }
+
+    const payload = {
+      usuarioId: Number(usuarioId),
+      direccionEnvio: direccionEnvio.trim(),
+      estado: "Pendiente",
+      detalles: carrito.map((item) => ({
+        videojuegoId: item.id,
+        cantidad: item.cantidad,
+      })),
+    };
+
+    try{
+      setProcesando(true);
+      const response = await fetch("http://localhost:8083/api/pedidos", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if(!response.ok){
+        const errorData = await response.json().catch(() => null);
+        throw new Error(
+          errorData?.message || `Error al procesar pedido (${response.status})`
+        );
+      }
+
+      const pedidoCreado = await response.json();
+      console.log("Pedido guardado en BD:",pedidoCreado);
+
+      setCompraExitosa(true);
+      setDireccionEnvio("");
+      guardarCarrito([]);
+    }catch (error:unknown){
+      const mensaje = error instanceof Error? error.message : "Error de conexión con el servidor";
+      setErrorCompra(mensaje);
+    }finally{
+      setProcesando(false);
+    }
   };
 
   // Cálculo del total
@@ -93,6 +175,12 @@ const Carrito =() =>{
       {compraExitosa && (
         <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 text-sm rounded-lg p-4 text-center font-semibold">
           ¡Compra realizada con éxito! Tu pedido está en preparación.
+        </div>
+      )}
+
+      {errorCompra && (
+        <div className="bg-red-50 border border-red-300 text-red-700 text-sm rounded-lg p-4 text-center font-medium">
+          {errorCompra}
         </div>
       )}
 
@@ -185,6 +273,24 @@ const Carrito =() =>{
             </table>
           </div>
 
+          {/* Input de dirección de envío requerido por PedidoRequestDTO */}
+          <div className="border-t pt-4">
+            <label
+              htmlFor="direccionEnvio"
+              className="block text-xs font-semibold text-zinc-700 mb-1"
+            >
+              Dirección de envío
+            </label>
+            <input
+              id="direccionEnvio"
+              type="text"
+              value={direccionEnvio}
+              onChange={(e) => setDireccionEnvio(e.target.value)}
+              placeholder="Ej: Av. Pajaritos 1234, Maipú"
+              className="w-full sm:w-1/2 border border-zinc-300 rounded-lg px-3 py-2 text-sm text-zinc-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
           {/* Barra de totales y acciones */}
           <div className="border-t pt-4 flex flex-col sm:flex-row justify-between items-center gap-4">
             <button
@@ -206,9 +312,10 @@ const Carrito =() =>{
               <button
                 type="button"
                 onClick={procesarCompra}
+                disabled ={procesando}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-lg text-sm shadow transition-colors"
               >
-                Comprar ahora
+                {procesando ? "Procesando..." : "Comprar ahora"}
               </button>
             </div>
           </div>
