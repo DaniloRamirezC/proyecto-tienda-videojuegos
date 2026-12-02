@@ -63,7 +63,14 @@ const IniciarSesion = () =>{
       router.push("/");
     } catch (err: unknown) {
       if (err instanceof Error) {
-        setError(err.message);
+        if(
+            err.message === "Failed to fetch" ||
+            err.message.toLowerCase().includes("fetch")
+        ) {
+            setError("No se pudo conectar con el servicio de autenticación");
+        } else{
+            setError(err.message);
+        }
       } else {
         setError("Error al conectar con el servidor de autenticación");
       }

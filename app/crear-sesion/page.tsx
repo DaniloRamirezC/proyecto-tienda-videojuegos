@@ -56,10 +56,30 @@ const CrearSesion = () => {
   const comunasDeLaRegion =
     listaRegiones.find((r) => r.region === regionSeleccionada)?.comunas || [];
 
+  useEffect(() => {
+    if (!errorRegistro) return;
+
+    const timer = setTimeout(() => {
+      setErrorRegistro("");
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  }, [errorRegistro]);
+
+  const validarEmail = (emailInput: string): boolean => {
+    const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return regex.test(emailInput.trim());
+  };
 
   const handleGuardar = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorRegistro("");
+
+    if (!validarEmail(correo)) {
+      setErrorRegistro("El correo electrónico ingresado no es válido.");
+      return;
+    }
+
     setEnviando(true);
 
     const payload = {
@@ -161,7 +181,7 @@ const CrearSesion = () => {
                 <input
                   type="text"
                   required
-                  placeholder="Ej: 12345678-K"
+                  placeholder="Ej: 12.345.678-K"
                   value={run}
                   onChange={(e) => setRun(e.target.value)}
                   className="w-full border border-zinc-300 rounded px-3 py-1.5 text-sm outline-none focus:border-blue-500"
